@@ -1,0 +1,6 @@
+# Dependencias SOLO del dashboard (las usa Streamlit Community Cloud).
+# Streamlit Cloud busca primero este archivo junto a dashboard.py, así no instala
+# lifelines, jupyter ni matplotlib, que el dashboard no necesita.
+streamlit==1.68.0
+altair==6.4.0
+pandas==2.3.3
