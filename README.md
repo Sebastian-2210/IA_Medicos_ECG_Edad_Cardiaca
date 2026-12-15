@@ -30,10 +30,12 @@ IA_Medicos_ECG_Edad_Cardiaca/
 │   └── processed/          ← datos limpios generados por el código
 ├── notebooks/
 │   ├── 01_fase1_exploracion.ipynb
-│   └── 02_supervivencia.ipynb   ← Kaplan-Meier, Cox y sensibilidad
+│   ├── 02_supervivencia.ipynb   ← Kaplan-Meier, Cox y sensibilidad
+│   └── 03_cnn_edad.ipynb        ← CNN 1D propia (fase 3, para Google Colab con GPU)
 ├── src/
 │   ├── datos.py            ← carga, validación, limpieza y brecha de edad
-│   └── supervivencia.py    ← Kaplan-Meier, Cox, prueba de Schoenfeld, forest plot
+│   ├── supervivencia.py    ← Kaplan-Meier, Cox, prueba de Schoenfeld, forest plot
+│   └── ecg_cnn.py          ← fase 3: lectura de señales, split por paciente, ResNet 1D, entrenamiento
 ├── app/
 │   ├── dashboard.py        ← dashboard en Streamlit (fase 4)
 │   └── resultados.json     ← resultados agregados que lee el dashboard (sin datos de pacientes)

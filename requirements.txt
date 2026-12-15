@@ -6,7 +6,9 @@ lifelines>=0.27
 requests>=2.31
 jupyter>=1.0
 streamlit>=1.46   # dashboard (fase 4)
-# Fase 3 (CNN propia) — instalar cuando lleguemos ahí:
+# Fase 3 (CNN propia): se entrena en Google Colab, que ya trae torch; el notebook
+# 03_cnn_edad.ipynb instala h5py allí. Quedan comentadas para que el Codespace
+# (.devcontainer) no descargue PyTorch (~2 GB). Para correrla en local:
 # h5py>=3.9
 # torch>=2.2
 
