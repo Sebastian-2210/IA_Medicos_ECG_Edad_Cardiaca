@@ -17,11 +17,19 @@ def main() -> None:
         print(f"Ya existe: {DESTINO}")
         return
     print(f"Descargando {URL} ...")
-    with requests.get(URL, stream=True, timeout=60) as r:
-        r.raise_for_status()
-        with open(DESTINO, "wb") as f:
-            for bloque in r.iter_content(chunk_size=1 << 20):
-                f.write(bloque)
+    # Se descarga a un archivo temporal y solo al final se renombra: si la descarga se corta,
+    # no queda un exams.csv a medias que la próxima ejecución daría por bueno.
+    temporal = DESTINO.with_suffix(".csv.part")
+    try:
+        with requests.get(URL, stream=True, timeout=60) as r:
+            r.raise_for_status()
+            with open(temporal, "wb") as f:
+                for bloque in r.iter_content(chunk_size=1 << 20):
+                    f.write(bloque)
+    except BaseException:
+        temporal.unlink(missing_ok=True)
+        raise
+    temporal.replace(DESTINO)
     print(f"Listo: {DESTINO} ({DESTINO.stat().st_size / 1e6:.1f} MB)")
 
 

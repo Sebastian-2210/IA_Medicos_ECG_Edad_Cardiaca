@@ -140,5 +140,6 @@ otra población. Hay que decirlo así en la presentación.
 
 ## D6. Autoría de los commits
 
-Los commits del repositorio se firman como `Sebastian-2210`, con el correo *noreply* de GitHub para
-no publicar correos personales en un repositorio público.
+Cada integrante firma sus commits con su propio usuario y con su correo *noreply* de GitHub
+(`<id>+<usuario>@users.noreply.github.com`), configurado con `git config --local user.email`, para
+no publicar correos personales en un repositorio público. Los primeros commits los firmó `Sebastian-2210`.
