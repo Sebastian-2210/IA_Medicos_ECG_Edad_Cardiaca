@@ -36,7 +36,10 @@ IA_Medicos_ECG_Edad_Cardiaca/
 └── docs/
     ├── plan_trabajo.md     ← fases, roles y entregables
     ├── fase1_tareas.md     ← checklist de la fase 1 por integrante
-    └── referencias.md      ← artículos base (Doctor Penguin) y del dataset
+    ├── decisiones_fase1.md ← decisiones metodológicas y su justificación
+    ├── clinico_anomalias.md← las 6 anomalías del ECG y su relación con mortalidad
+    ├── marco_teorico.md    ← resúmenes, relojes biológicos y contexto de telesalud
+    └── referencias.md      ← referencias verificadas (PubMed/Zenodo)
 ```
 
 ## Cómo empezar (Windows)

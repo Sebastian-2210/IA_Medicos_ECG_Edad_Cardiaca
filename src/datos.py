@@ -106,10 +106,18 @@ def tabla_descriptiva(base: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(filas)
 
 
+EDAD_ECG_MINIMA = 16.0       # Decisión D3: edad ECG < 16 = error de la red (población adulta)
+TIEMPO_MINIMO_ANIOS = 1 / 365.25  # Decisión D3: timey = 0 se lleva a 1 día
+LIMITE_BRECHA_EXTREMA = 40.0  # Decisión D3: |brecha| > 40 -> análisis de sensibilidad
+
+
 def base_por_paciente(df: pd.DataFrame) -> pd.DataFrame:
     """Una fila por paciente: el examen que trae death y timey (el primero).
 
     En CODE-15%, death/timey solo vienen en el primer examen de cada paciente.
+    Aplica las exclusiones acordadas (ver docs/decisiones_fase1.md, D3):
+    - edad ECG < 16 años (incluye las negativas): errores de la red.
+    Agrega `timey_analisis`: timey con los ceros llevados a 1 día (para Cox).
     """
     base = df.dropna(subset=["death", "timey", "age", "nn_predicted_age"]).copy()
     base = base[(base["age"] >= 16) & (base["age"] <= 110) & (base["timey"] >= 0)]
@@ -117,6 +125,10 @@ def base_por_paciente(df: pd.DataFrame) -> pd.DataFrame:
     base = base.drop_duplicates(subset="patient_id", keep="first")
     if len(base) < antes:
         print(f"Aviso: se eliminaron {antes - len(base)} filas de pacientes repetidos.")
+    errores_red = base["nn_predicted_age"] < EDAD_ECG_MINIMA
+    print(f"Excluidos por edad ECG < {EDAD_ECG_MINIMA:g} (error de la red): {int(errores_red.sum())}")
+    base = base[~errores_red].copy()
+    base["timey_analisis"] = base["timey"].clip(lower=TIEMPO_MINIMO_ANIOS)
     return base.reset_index(drop=True)
 
 
@@ -127,16 +139,23 @@ def agregar_brecha(base: pd.DataFrame, umbral: float = 8.0) -> pd.DataFrame:
     - brecha_corregida: residuo de regresar la edad ECG sobre la edad real.
       Corrige el sesgo de regresión a la media (jóvenes salen 'viejos' y viceversa).
     - grupo: más joven / acorde / más viejo según la brecha corregida y el umbral (años).
+      Es la definición PRINCIPAL (decisión D1).
+    - grupo_tercil: la misma idea con terciles de la brecha corregida.
+      Es el análisis de SENSIBILIDAD (decisión D1).
+    - brecha_extrema: |brecha corregida| > 40 años; para repetir el Cox sin ellos (D3).
     """
     out = base.copy()
     out["brecha_cruda"] = out["nn_predicted_age"] - out["age"]
     pendiente, intercepto = np.polyfit(out["age"], out["nn_predicted_age"], 1)
     out["brecha_corregida"] = out["nn_predicted_age"] - (pendiente * out["age"] + intercepto)
+    etiquetas = ["corazón más joven", "acorde", "corazón más viejo"]
     out["grupo"] = pd.cut(
         out["brecha_corregida"],
         bins=[-np.inf, -umbral, umbral, np.inf],
-        labels=["corazón más joven", "acorde", "corazón más viejo"],
+        labels=etiquetas,
     )
+    out["grupo_tercil"] = pd.qcut(out["brecha_corregida"], q=3, labels=etiquetas)
+    out["brecha_extrema"] = out["brecha_corregida"].abs() > LIMITE_BRECHA_EXTREMA
     return out
 
 

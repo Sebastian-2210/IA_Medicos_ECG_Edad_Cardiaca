@@ -18,7 +18,9 @@
 ## Limitaciones a declarar desde ya
 
 1. **Regresión a la media:** la brecha cruda depende de la edad → usamos `brecha_corregida` y ajustamos por edad.
-2. **Posible fuga de información (hipótesis):** `nn_predicted_age` probablemente se entrenó con la cohorte CODE.
+2. **Fuga de información (resuelto):** CODE-15 % fue el conjunto de prueba de la red, no el de
+   entrenamiento, así que no hay fuga (ver `docs/decisiones_fase1.md`, D5). Pero nuestro análisis
+   **replica** a Lima et al. en los mismos pacientes: no es una validación independiente.
 3. **Confusión:** no hay diabetes, tabaquismo, etc. → resultados de asociación, no causalidad.
-4. **Umbral de ±8 años:** es una decisión nuestra; se comparará con terciles.
-5. **Rango de edad:** la base llega prácticamente hasta los 85 años (solo 13 pacientes por encima); los resultados no se extrapolan a mayores de 85.
+4. **Umbral de ±8 años:** corresponde al error medio del modelo (~8 años); el análisis principal usa ±8 y la sensibilidad, terciles (D1).
+5. **Rango y distribución de edad:** CODE-15 % se muestreó con el mismo número de exámenes por cada año de edad entre 16 y 85. Los resultados no se extrapolan a mayores de 85 años y la mortalidad cruda no es la de la población general (D4).
