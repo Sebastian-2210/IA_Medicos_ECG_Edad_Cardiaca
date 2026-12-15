@@ -27,9 +27,11 @@ IA_Medicos_ECG_Edad_Cardiaca/
 │   ├── raw/                ← datos originales (NO se modifican)
 │   └── processed/          ← datos limpios generados por el código
 ├── notebooks/
-│   └── 01_fase1_exploracion.ipynb
+│   ├── 01_fase1_exploracion.ipynb
+│   └── 02_supervivencia.ipynb   ← Kaplan-Meier, Cox y sensibilidad
 ├── src/
-│   └── datos.py            ← carga, validación, limpieza y brecha de edad
+│   ├── datos.py            ← carga, validación, limpieza y brecha de edad
+│   └── supervivencia.py    ← Kaplan-Meier, Cox, prueba de Schoenfeld, forest plot
 ├── scripts/
 │   └── descargar_datos.py  ← descarga exams.csv desde Zenodo
 ├── reports/figures/        ← gráficas para la presentación
