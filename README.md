@@ -2,6 +2,8 @@
 
 Proyecto final · **IA para Médicos** · Universidad Nacional de Colombia
 
+**Dashboard en línea:** https://ecg-edad-cardiaca.streamlit.app
+
 ## Pregunta de investigación
 
 ¿La diferencia entre la edad estimada por una red neuronal a partir del ECG y la edad real
@@ -62,6 +64,12 @@ jupyter notebook notebooks\01_fase1_exploracion.ipynb
 Si la descarga falla, baja `exams.csv` a mano desde Zenodo y guárdalo en `data/raw/`.
 
 ## Dashboard
+
+Publicado en Streamlit Community Cloud: **https://ecg-edad-cardiaca.streamlit.app**
+(se actualiza solo con cada `git push` a `main`; usa `app/requirements.txt`).
+Si lleva días sin visitas, se "duerme": al abrirlo hay que pulsar el botón para despertarlo (~30 s).
+
+Para correrlo en local:
 
 ```powershell
 .venv\Scripts\activate
