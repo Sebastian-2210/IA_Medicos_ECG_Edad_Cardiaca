@@ -13,3 +13,9 @@ __pycache__/
 # Modelos entrenados
 *.pt
 *.pth
+
+# Guion y guía de defensa: uso personal, solo en local
+entregables/guion.md
+entregables/guion.pdf
+entregables/guia_defensa.md
+entregables/guia_defensa.pdf

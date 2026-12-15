@@ -1,0 +1,381 @@
+% Informe final · IA para Médicos · Formato del Taller 3 (article, Computer Modern)
+% Compilar desde entregables/:  tectonic informe.tex   (o: python generar_pdf.py)
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage{fontspec}            % Latin Modern (Computer Modern) con XeTeX/Tectonic
+\usepackage[spanish,es-tabla,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amssymb}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../reports/figures/}{figuras/}}
+
+% Secciones como en el taller: "1.   Título" en negrita
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection.}{1em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus .5ex}{1.2ex}
+
+% Viñetas cuadradas como en el taller
+\setlist[itemize]{label={\tiny$\blacksquare$}, itemsep=2pt, topsep=4pt}
+\setlist[enumerate]{itemsep=2pt, topsep=4pt}
+
+\captionsetup{font=small, labelsep=colon}
+\setlength{\parindent}{1.5em}
+
+\newcommand{\HR}{\textit{HR}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- PORTADA
+\begin{titlepage}
+  \centering
+  \vspace*{-0.3in}
+  \includegraphics[width=1.95in]{escudo_unal.jpeg}\par
+  \vspace{0.9in}
+  {\LARGE\textsc{Universidad Nacional De Colombia Sede Bogotá}\par}
+  \vspace{0.55in}
+  {\huge\bfseries ¿Tu corazón es más viejo que tú?\par}
+  \vspace{0.12in}
+  {\Large El ECG como reloj biológico\par}
+  \vspace{0.6in}
+  {\Large
+    Joan Sebastian Torres Arteaga \textbf{jotorresa@unal.edu.co}\\[2pt]
+    Julián David Rodríguez Fernández \textbf{jrodriguezfe@unal.edu.co}\par}
+  \vspace{1.1in}
+  {\Large IA para Médicos\par}
+  \vspace{0.6in}
+  {Diciembre 2026\par}
+\end{titlepage}
+
+% ---------------------------------------------------------------- RESUMEN
+\section*{Resumen}
+
+\noindent\textbf{Objetivo.} Evaluar si la brecha entre la edad estimada por una red neuronal a partir
+del electrocardiograma (ECG) y la edad cronológica, la \emph{brecha de edad cardiaca}, se asocia con
+mortalidad en atención primaria, y explorar si ese estimador se puede reproducir con un modelo propio.
+
+\noindent\textbf{Métodos.} Cohorte retrospectiva CODE-15\,\% (Red de Telesalud de Minas Gerais, Brasil):
+233.630 pacientes. La edad ECG proviene de la red de Lima et al.\ (2021). Corregimos la regresión a la
+media usando como brecha el residuo de regresar la edad ECG sobre la edad real, y clasificamos a los
+pacientes con un umbral de $\pm8$ años. Analizamos la supervivencia con Kaplan-Meier y regresión de Cox
+ajustada por edad, sexo y seis anomalías del ECG, más cinco análisis de sensibilidad. Además entrenamos
+una red convolucional propia con las señales crudas.
+
+\noindent\textbf{Resultados.} Hubo 8.341 muertes (3,57\,\%) en un seguimiento mediano de 3,46 años. Las
+tasas fueron de 6,83, 9,23 y 14,07 muertes por 1.000 persona-años en los grupos ``corazón más joven'',
+``acorde'' y ``corazón más viejo''. En el modelo principal, un corazón más viejo se asoció con más
+mortalidad (\HR{} 1,51; IC 95\,\% 1,43--1,58) y uno más joven con menos (\HR{} 0,79; 0,74--0,84). Cada 5 años
+de brecha se asociaron con un \HR{} de 1,14 (1,13--1,15). El resultado se mantuvo en todos los análisis de
+sensibilidad, y reprodujimos el \HR{} publicado por Lima et al.\ (1,77 frente a 1,79). Nuestra propia red,
+entrenada con unos 16.000 ECG, alcanzó un MAE de 9,20 años, frente a 8,37 años de la red original sobre
+los mismos pacientes de prueba.
+
+\noindent\textbf{Conclusión.} La brecha de edad cardiaca aporta información pronóstica además de la edad,
+el sexo y las anomalías que un cardiólogo lee en el trazado. Es una asociación, no una relación causal,
+y debe validarse en población colombiana.
+
+\medskip
+\noindent\textbf{Dashboard:} \url{https://ecg-edad-cardiaca.streamlit.app}\\
+\textbf{Código:} \url{https://github.com/Sebastian-2210/IA_Medicos_ECG_Edad_Cardiaca}
+
+% ---------------------------------------------------------------- 1
+\section{Introducción}
+
+La edad cronológica no refleja por sí sola qué tan envejecido está un organismo. Los \textbf{relojes
+biológicos} estiman la edad a partir de medidas del cuerpo. Su error, la \emph{brecha de edad}, se
+interpreta como envejecimiento acelerado o retardado. El reloj epigenético de Horvath (2013) fue el
+primero. Hoy existen relojes por órgano, y su brecha se asocia con enfermedad y mortalidad
+(MULTI Consortium et al., 2026).
+
+El ECG es barato, no invasivo y está disponible en atención primaria. Attia et al.\ (2019) mostraron que
+una red neuronal estima la edad desde el ECG, y Lima et al.\ (2021) que una edad ECG más de 8 años mayor
+que la real predice mortalidad. El ECG con IA ya se evalúa en ensayos clínicos como herramienta de
+tamizaje oportunista. Un ejemplo es la detección de cirrosis no diagnosticada (Simonetto et al., 2026).
+
+Esto importa en América Latina. La Red de Telesalud de Minas Gerais lleva el ECG a municipios remotos
+mediante lectura a distancia (Alkmim et al., 2012). Colombia tiene un marco legal de telesalud
+(Ley 1419 de 2010) y regiones dispersas con poco acceso a cardiología. Un tele-ECG que, además del
+diagnóstico, estime la ``edad cardiaca'' podría ayudar a priorizar a quién remitir. Este trabajo busca
+responder dos preguntas:
+
+\begin{itemize}
+  \item \textbf{Pregunta 1:} ¿la brecha de edad cardiaca se asocia con mortalidad, ajustando por edad,
+        sexo y anomalías del ECG?
+  \item \textbf{Pregunta 2:} ¿podemos reproducir el estimador de edad con un modelo propio?
+\end{itemize}
+
+% ---------------------------------------------------------------- 2
+\section{Métodos}
+
+\subsection{Datos}
+Usamos CODE-15\,\% (Ribeiro et al., 2021; CC BY 4.0): 345.779 ECG de 12 derivaciones de 233.770
+pacientes. Cada paciente tiene edad, sexo, seis anomalías detectadas automáticamente (Ribeiro et al.,
+2020), muerte y tiempo de seguimiento, obtenidos por enlace con el registro nacional de mortalidad. La
+columna \texttt{nn\_predicted\_age} es la salida de la red de Lima et al.\ (2021). CODE-15\,\% fue su
+conjunto de prueba (\emph{hold-out}), no de entrenamiento, así que no hay fuga de información. La
+muestra está \textbf{estratificada por edad}, con el mismo número de exámenes por año entre 16 y 85
+años. Por eso la mortalidad cruda describe la muestra y no la población.
+
+Se excluyeron 123 pacientes sin seguimiento y 17 con edad ECG menor de 16 años, que son errores de la
+red. Quedaron \textbf{233.630 pacientes}. Se conservaron las brechas extremas (más de 40 años) y se
+evaluaron en un análisis de sensibilidad.
+
+\subsection{Brecha corregida y grupos}
+La brecha cruda (edad ECG $-$ edad real) correlaciona $-0{,}38$ con la edad. Es la \textbf{regresión a la
+media}: la red sobreestima a los jóvenes y subestima a los ancianos. Por eso definimos la brecha
+corregida como el residuo de regresar la edad ECG sobre la edad real (pendiente 0,79). Su correlación
+con la edad es 0,00 y su desviación estándar es de 10,1 años.
+
+Usamos un umbral de $\pm8$ años sobre la brecha corregida para formar tres grupos: \emph{más joven}
+($<-8$), \emph{acorde} y \emph{más viejo} ($>+8$). El umbral equivale al error típico del modelo: el MAE fue
+de 8,45 años en nuestra base y de 8,38 en Lima. Como análisis de sensibilidad usamos terciles.
+
+\subsection{Análisis de supervivencia}
+Usamos curvas de Kaplan-Meier con prueba log-rank y dos modelos de Cox:
+
+\begin{itemize}
+  \item \textbf{Modelo A:} ajustado por edad y sexo.
+  \item \textbf{Modelo B (principal):} añade las seis anomalías: bloqueo AV de primer grado (1dAVb),
+        bloqueo de rama derecha (RBBB) e izquierda (LBBB), bradicardia sinusal (SB), fibrilación
+        auricular (AF) y taquicardia sinusal (ST).
+\end{itemize}
+
+Ajustamos también un modelo con la brecha continua y evaluamos el supuesto de riesgos proporcionales con
+residuos de Schoenfeld. Los análisis de sensibilidad fueron: terciles, exclusión de extremos,
+estratificación por AF/ST/SB, solo ECG normales y réplica del método de Lima (brecha cruda, edad + sexo).
+Usamos Python (pandas, lifelines), y el código es reproducible en el repositorio.
+
+\subsection{Modelo propio}
+Usamos la parte 0 de las señales de CODE-15\,\% (1 de 18 archivos): 20.000 ECG de 12 derivaciones
+(400 Hz, 4.096 muestras) de 19.399 pacientes. Los dividimos \textbf{por paciente} en entrenamiento,
+validación y prueba (80/10/10: 16.008 / 1.993 / 1.999 ECG), de modo que ningún paciente aparece en dos
+conjuntos. Verificamos que las edades medias quedaran parecidas (52,4--52,9 años).
+
+La arquitectura es una ResNet 1D pequeña, de la misma familia que la de Ribeiro et al.\ (2020) y Lima et
+al.\ (2021) pero con la mitad de los canales (32 a 160). Tiene una convolución inicial, cuatro bloques
+residuales que reducen la señal a la cuarta parte cada uno y una capa lineal que da la edad: 1.688.257
+parámetros. Usamos kernel 17 y dropout 0,2, y la señal entra cruda, sin filtrado ni normalización.
+
+La entrenamos con pérdida MSE y optimizador Adam (lr $10^{-3}$, reducido $\times0{,}1$ si la validación se
+estanca), con lotes de 64, precisión mixta y un máximo de 20 épocas con detención temprana, en una GPU T4
+de Google Colab. Guardamos el modelo con menor MAE de validación y lo evaluamos en el conjunto de prueba,
+comparándolo con \texttt{nn\_predicted\_age} en los mismos ECG. Como análisis exploratorio, calculamos la
+brecha corregida de cada red en los pacientes de prueba con seguimiento y ajustamos un Cox por edad y sexo.
+
+% ---------------------------------------------------------------- 3
+\section{Resultados}
+
+\subsection{Descripción de la cohorte}
+De los 233.630 pacientes, el 40,5\,\% eran hombres y la edad media fue de 50,7 años (DE 19,8). Hubo
+8.341 muertes (3,57\,\%) en un seguimiento mediano de 3,46 años. La red original tuvo un MAE de 8,45 años.
+La Figura~\ref{fig:rm} muestra la regresión a la media y su corrección.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{03_regresion_a_la_media.png}
+  \caption{Regresión a la media: la brecha cruda depende de la edad ($r=-0{,}38$); la brecha corregida
+           no ($r=0{,}00$).}
+  \label{fig:rm}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Características por grupo de brecha corregida ($\pm8$ años).}
+  \label{tab:t1}
+  \begin{tabular}{lrrr}
+    \toprule
+    Variable & Más joven & Acorde & Más viejo \\
+    \midrule
+    $n$ & 47.233 & 139.144 & 47.253 \\
+    Edad real, media (DE) & 52,2 (17,5) & 49,6 (21,1) & 52,7 (17,9) \\
+    Edad ECG, media (DE) & 39,5 (13,2) & 50,7 (17,8) & 67,8 (13,9) \\
+    Brecha corregida, media (DE) & $-13{,}5$ (5,2) & $-0{,}3$ (4,4) & 14,4 (6,0) \\
+    Hombres, \% & 38,5 & 40,4 & 43,1 \\
+    ECG normal, \% & 43,8 & 41,3 & 29,6 \\
+    Fibrilación auricular, \% & 0,39 & 1,21 & 3,45 \\
+    Bloqueo de rama derecha, \% & 1,12 & 2,08 & 4,76 \\
+    Mortalidad cruda, \% & 2,57 & 3,38 & 5,14 \\
+    Muertes por 1.000 persona-años & 6,83 & 9,23 & 14,07 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Las anomalías ligadas al envejecimiento (AF, RBBB, LBBB, 1dAVb) se concentran en el grupo ``más viejo''
+(Tabla~\ref{tab:t1}). La SB y la ST no desplazan la brecha. Con terciles, el gradiente de mortalidad
+cruda fue casi idéntico: 2,46\,\%, 3,25\,\% y 5,01\,\%.
+
+\subsection{Supervivencia}
+Las curvas de Kaplan-Meier se separan desde el primer año y no se cruzan (log-rank $p<10^{-100}$;
+Figura~\ref{fig:km}). Los resultados de los modelos de Cox fueron:
+
+\begin{itemize}
+  \item \textbf{Modelo A:} \HR{} de 1,59 (1,51--1,67) para el grupo más viejo y de 0,77 (0,72--0,82) para
+        el más joven.
+  \item \textbf{Modelo B (principal):} \HR{} de \textbf{1,51 (1,43--1,58)} y \textbf{0,79 (0,74--0,84)}.
+  \item \textbf{Brecha continua:} \HR{} de \textbf{1,14 (1,13--1,15) por cada 5 años}.
+\end{itemize}
+
+Añadir las anomalías atenuó poco el efecto, así que la brecha no es un simple reflejo de ellas.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{05_kaplan_meier.png}
+  \caption{Supervivencia de Kaplan-Meier por grupo de brecha corregida: umbral $\pm8$ años (izquierda)
+           y terciles (derecha).}
+  \label{fig:km}
+\end{figure}
+
+\subsection{Robustez}
+El \HR{} del grupo más viejo fue de 1,50 sin los extremos, de 1,51 al estratificar por AF/ST/SB, de 1,39
+con terciles y de 1,47 (1,29--1,67) en pacientes con ECG normal, frente a 1,53 (1,30--1,80) en Lima. Con
+el método de Lima obtuvimos 1,77 (1,67--1,88), frente a 1,79 (1,69--1,90) publicado
+(Figura~\ref{fig:forest}). Los grupos de brecha cumplen el supuesto de riesgos proporcionales
+(Schoenfeld $p=0{,}46$ y $0{,}23$). AF, ST y SB no lo cumplen, pero estratificar por ellas no cambia el \HR{}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.45\linewidth]{06_forest_plot.png}
+  \caption{\HR{} del grupo ``corazón más viejo'' en el modelo principal y en los análisis de sensibilidad.}
+  \label{fig:forest}
+\end{figure}
+
+\subsection{Modelo propio}
+El entrenamiento duró 20 épocas (unos 12\,s por época). El MAE de validación bajó a 8,96 años, frente a
+7,87 en entrenamiento, lo que indica un sobreajuste leve. En los 1.999 ECG de prueba, nuestra red obtuvo
+un \textbf{MAE de 9,20 años} (error medio $-0{,}58$; $r=0{,}803$), frente a \textbf{8,37 años} de la red
+original (error medio $+0{,}64$; $r=0{,}835$) (Figura~\ref{fig:f3}). El MAE de la red original en este
+subconjunto coincide con el publicado (8,38), lo que sugiere que la parte 0 es representativa.
+
+Entre los 16 y los 69 años las dos redes son comparables. La nuestra empeora en los mayores: 9,65 frente
+a 8,09 años en 70--79 y 11,90 frente a 8,47 en $\geq80$. En los 1.407 pacientes de prueba con seguimiento
+(50 muertes), cada 5 años de brecha corregida se asociaron con más mortalidad con las dos redes (Cox por
+edad y sexo): \HR{} 1,25 (IC 95\,\% 1,06--1,47) con la propia y 1,22 (1,06--1,41) con la original. Las dos
+brechas se correlacionan en 0,70.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{07_fase3_edad_real_vs_predicha.png}
+  \caption{Edad real frente a edad estimada en los 1.999 ECG de prueba: red propia (izquierda) y red
+           original de Lima et al.\ (derecha).}
+  \label{fig:f3}
+\end{figure}
+
+\subsection{Herramienta educativa}
+Publicamos un dashboard educativo (\url{https://ecg-edad-cardiaca.streamlit.app}) con calculadora de
+brecha, resultados y exploración de datos. En la pestaña ``Pruebe el modelo'', la red propia, exportada
+a ONNX, estima en vivo la edad de ECG reales del conjunto de prueba, junto a la de la red de Lima. Fuera
+de esos ECG públicos y anonimizados, solo usa datos agregados.
+
+% ---------------------------------------------------------------- 4
+\section{Discusión}
+
+La brecha de edad cardiaca se asoció de forma consistente con la mortalidad. Un corazón ``más viejo''
+tuvo alrededor de un 50\,\% más de riesgo y uno ``más joven'' alrededor de un 20\,\% menos, con
+independencia de la edad, el sexo y las anomalías del trazado. Esto responde la pregunta clínicamente
+útil: la brecha aporta información \textbf{además} de lo que el médico ya ve en el ECG.
+
+Reproducimos el resultado de Lima et al.\ (\HR{} 1,77 frente a 1,79) y lo extendimos en dos aspectos. El
+primero es la \textbf{corrección de la regresión a la media}, que reduce el \HR{} a 1,51: parte del efecto
+publicado se explica porque la brecha cruda clasifica como ``más viejos'' a muchos jóvenes. El segundo es
+el \textbf{ajuste por anomalías}, que Lima et al.\ abordaron restringiendo el análisis a ECG normales.
+Ambos enfoques coinciden: \HR{} de 1,47 en ECG normales en nuestra base y de 1,53 en Lima.
+
+Con unas 100 veces menos datos de entrenamiento que Lima et al., nuestra red quedó a menos de 1 año de la
+original (MAE 9,20 frente a 8,37). Su brecha se asoció con la mortalidad en la misma dirección y con
+magnitud similar (\HR{} 1,25 frente a 1,22 por cada 5 años). Esto sugiere que la señal de ``edad cardiaca''
+es reproducible y no depende de un modelo concreto. La red propia subestima la edad de los mayores de 70
+años, un ejemplo de regresión a la media agravado por los pocos ejemplos de esas edades. La corrección
+lineal de la brecha no lo elimina del todo. El análisis de mortalidad del modelo propio es exploratorio:
+tiene solo 50 eventos y no ajusta por anomalías, así que no es comparable directamente con el \HR{} de
+1,14 del modelo B.
+
+En una red de tele-ECG como la de Minas Gerais, o en un programa colombiano bajo la Ley 1419 de 2010, la
+edad cardiaca podría calcularse sin costo adicional sobre cada ECG y ayudar a priorizar la valoración.
+Antes hacen falta validación externa y un ensayo que muestre utilidad clínica, como el de Simonetto et
+al.\ (2026).
+
+% ---------------------------------------------------------------- 5
+\section{Limitaciones y consideraciones éticas}
+
+\begin{itemize}
+  \item \textbf{Asociación, no causalidad.} Es un estudio observacional.
+  \item \textbf{Confusión residual.} CODE-15\,\% no trae hipertensión, diabetes ni tabaquismo.
+  \item \textbf{No es una validación independiente.} Usamos la misma cohorte de Lima et al.: replicamos y
+        extendemos su análisis, pero no lo confirmamos en otra población.
+  \item \textbf{Muestra estratificada por edad} (16--85 años). La mortalidad cruda no es poblacional y los
+        resultados no aplican a mayores de 85 años.
+  \item \textbf{Población brasileña.} Habría que validar en Colombia antes de cualquier uso.
+  \item \textbf{Modelo propio.} Se entrenó con una sola parte de las señales y una sola semilla, sin
+        búsqueda de hiperparámetros. Su Cox tiene pocos eventos y solo ajusta por edad y sexo.
+  \item \textbf{Mediación.} Las anomalías pueden estar en el camino entre el corazón ``viejo'' y la muerte.
+        Ajustar por ellas podría subestimar el efecto total, y por eso reportamos los modelos A y B.
+\end{itemize}
+
+\textbf{Ética.} El dashboard es educativo y no clínico. Decirle a alguien que su ``corazón es más viejo''
+puede generar ansiedad sin que exista una intervención probada que lo cambie. Un modelo entrenado en una
+población puede equivocarse de forma sistemática en otra, y los datos usados son públicos y anonimizados.
+
+% ---------------------------------------------------------------- 6
+\section{Conclusiones}
+
+En 233.630 pacientes de atención primaria, una edad ECG estimada por IA más de 8 años mayor que la
+esperada se asoció con un 51\,\% más de mortalidad, ajustando por edad, sexo y anomalías del ECG. El
+hallazgo es robusto y reproduce la literatura una vez corregida la regresión a la media. Además, una red
+propia entrenada en Google Colab con solo 16.000 ECG reprodujo el estimador con un MAE de 9,20 años
+(8,37 la original) y una asociación con la mortalidad en la misma dirección. El ECG funciona como un reloj
+biológico barato y disponible, pero su uso clínico en Colombia exige validación local.
+
+\textbf{Trabajo futuro.} Validar en ECG colombianos, ajustar por factores de riesgo clásicos, diseñar un
+estudio de impacto clínico y entrenar la red propia con más partes de las señales y varias semillas para
+mejorar el error en mayores de 70 años.
+
+% ---------------------------------------------------------------- REFERENCIAS (APA 7)
+\section*{Referencias}
+\begingroup
+\small
+\setlength{\parindent}{-2em}
+\setlength{\leftskip}{2em}
+\setlength{\parskip}{4pt}
+
+Alkmim, M. B., Figueira, R. M., Marcolino, M. S., et al. (2012). Improving patient access to specialized
+health care: The Telehealth Network of Minas Gerais, Brazil. \emph{Bulletin of the World Health
+Organization, 90}(5), 373--378. \url{https://doi.org/10.2471/BLT.11.099408}
+
+Attia, Z. I., Friedman, P. A., Noseworthy, P. A., et al. (2019). Age and sex estimation using artificial
+intelligence from standard 12-lead ECGs. \emph{Circulation: Arrhythmia and Electrophysiology, 12}(9),
+e007284. \url{https://doi.org/10.1161/CIRCEP.119.007284}
+
+Congreso de Colombia. (2010). \emph{Ley 1419 de 2010, por la cual se establecen los lineamientos para el
+desarrollo de la Telesalud en Colombia}.
+
+Horvath, S. (2013). DNA methylation age of human tissues and cell types. \emph{Genome Biology, 14}(10),
+R115. \url{https://doi.org/10.1186/gb-2013-14-10-r115}
+
+Lima, E. M., Ribeiro, A. H., Paixão, G. M. M., et al. (2021). Deep neural network-estimated
+electrocardiographic age as a mortality predictor. \emph{Nature Communications, 12}(1), 5117.
+\url{https://doi.org/10.1038/s41467-021-25351-7}
+
+MULTI Consortium, O'Toole, C. K., Song, Z., et al. (2026). Sleep chart of biological ageing clocks in
+middle and late life. \emph{Nature}. \url{https://doi.org/10.1038/s41586-026-10524-5}
+
+Ribeiro, A. H., Ribeiro, M. H., Paixão, G. M. M., et al. (2020). Automatic diagnosis of the 12-lead ECG
+using a deep neural network. \emph{Nature Communications, 11}(1), 1760.
+\url{https://doi.org/10.1038/s41467-020-15432-4}
+
+Ribeiro, A. H., et al. (2021). \emph{CODE-15\%: A large scale annotated dataset of 12-lead ECGs}
+(v1.0.0) [Conjunto de datos]. Zenodo. \url{https://doi.org/10.5281/zenodo.4916206}
+
+Simonetto, D. A., Rushlow, D., Liu, K., et al. (2026). Detection of undiagnosed liver cirrhosis via
+AI-enabled electrocardiogram: A pragmatic, cluster-randomized clinical trial. \emph{Nature Medicine,
+32}(1), 160--167. \url{https://doi.org/10.1038/s41591-025-04058-y}
+
+\endgroup
+
+\end{document}
