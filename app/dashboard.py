@@ -3,17 +3,23 @@
 Ejecutar desde la raíz del proyecto:
     streamlit run app/dashboard.py
 
-Solo lee app/resultados.json (generado por scripts/exportar_dashboard.py): no necesita los datos
-de pacientes. Herramienta EDUCATIVA, no clínica.
+Lee app/resultados.json (generado por scripts/exportar_dashboard.py), con resultados agregados.
+La pestaña "Pruebe el modelo" usa además la red propia de la fase 3 (app/modelo_edad_ecg.onnx, de
+scripts/exportar_modelo_onnx.py) y unos pocos ECG públicos de CODE-15 % (app/ejemplos_ecg.npz, de
+scripts/colab_exportar_ejemplos.py). Herramienta EDUCATIVA, no clínica.
 """
 import json
 from pathlib import Path
 
 import altair as alt
+import numpy as np
 import pandas as pd
 import streamlit as st
 
 RUTA_RESULTADOS = Path(__file__).with_name("resultados.json")
+RUTA_MODELO = Path(__file__).with_name("modelo_edad_ecg.onnx")
+RUTA_EJEMPLOS = Path(__file__).with_name("ejemplos_ecg.npz")
+DERIVACIONES = ["DI", "DII", "DIII", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"]
 GRUPOS = ["corazón más joven", "acorde", "corazón más viejo"]
 ANOMALIAS = {
     "1dAVb": "Bloqueo AV de primer grado",
@@ -36,6 +42,41 @@ st.set_page_config(page_title="Edad cardiaca por ECG", page_icon="🫀", layout=
 @st.cache_data
 def cargar() -> dict:
     return json.loads(RUTA_RESULTADOS.read_text(encoding="utf-8"))
+
+
+@st.cache_resource
+def sesion_modelo():
+    """Carga la red de la fase 3 una sola vez (onnxruntime: liviano, solo CPU)."""
+    import onnxruntime as ort
+    return ort.InferenceSession(str(RUTA_MODELO), providers=["CPUExecutionProvider"])
+
+
+@st.cache_data
+def cargar_ejemplos() -> dict:
+    with np.load(RUTA_EJEMPLOS) as d:
+        return {k: d[k] for k in d.files}
+
+
+def grafico_ecg(senal: np.ndarray) -> alt.Chart:
+    """Las 12 derivaciones (4096 x 12), sin el relleno de ceros y a 200 Hz para dibujar rápido."""
+    activas = np.flatnonzero(np.abs(senal).sum(axis=1) > 0)
+    if len(activas):
+        senal = senal[activas[0]:activas[-1] + 1]
+    senal = senal[::2]
+    t = np.arange(len(senal)) / 200
+    largo = pd.DataFrame({
+        "t": np.tile(t, 12),
+        "mV": senal.T.reshape(-1),
+        "derivación": np.repeat(DERIVACIONES, len(t)),
+    })
+    return alt.Chart(largo).mark_line(strokeWidth=1).encode(
+        x=alt.X("t:Q", title="segundos"),
+        y=alt.Y("mV:Q", title=None, axis=alt.Axis(labels=False, ticks=False)),
+    ).properties(width=330, height=55).facet(
+        facet=alt.Facet("derivación:N", sort=DERIVACIONES, title=None,
+                        header=alt.Header(labelOrient="left", labelAngle=0, labelFontWeight="bold")),
+        columns=2,
+    ).resolve_scale(y="independent")
 
 
 def modo() -> str:
@@ -87,8 +128,10 @@ st.caption(
     f"seguimiento mediano {num(meta['seguimiento_mediano_anios'])} años · {meta['fuente']}"
 )
 
-tab_calc, tab_res, tab_exp, tab_info = st.tabs(
-    ["Calculadora", "Resultados", "Explorar los datos", "Sobre el proyecto"])
+alt.data_transformers.disable_max_rows()  # el ECG tiene ~20 mil puntos
+
+tab_calc, tab_cnn, tab_res, tab_exp, tab_info = st.tabs(
+    ["Calculadora", "Pruebe el modelo", "Resultados", "Explorar los datos", "Sobre el proyecto"])
 
 # ---------------------------------------------------------------- 1. calculadora
 with tab_calc:
@@ -184,6 +227,84 @@ with tab_calc:
             st.error("Una edad ECG menor de 16 años se trató como error de la red y se excluyó del estudio.")
         if abs(res["corregida"]) > 40:
             st.info("Brecha mayor de ±40 años: muy infrecuente (0,19 % de la cohorte). Revise el dato.")
+
+# ---------------------------------------------------------------- 1b. pruebe el modelo (fase 3)
+with tab_cnn:
+    st.warning(
+        "**Ejercicio académico, no de uso clínico.** Nuestra red se entrenó con unos 16 mil ECG "
+        "(la de Lima et al., con más de 2 millones). Los ECG son de la base pública CODE-15 %, anonimizados.",
+        icon="⚠️")
+    if not (RUTA_MODELO.exists() and RUTA_EJEMPLOS.exists()):
+        st.info("Faltan el modelo o los ECG de ejemplo en la carpeta app/ "
+                "(ver scripts/exportar_modelo_onnx.py y scripts/colab_exportar_ejemplos.py).")
+    else:
+        ej = cargar_ejemplos()
+        pend, inter = (float(v) for v in ej["recta_propia"])
+        mae_propia, mae_original = (float(v) for v in ej["mae_prueba"])
+        etiquetas = [f"ECG {i + 1} · {'hombre' if ej['is_male'][i] else 'mujer'} de {ej['age'][i]:.0f} años"
+                     for i in range(len(ej["age"]))]
+
+        st.markdown(
+            "Elija un ECG real de nuestro **conjunto de prueba**: la red **no lo vio** al entrenar. "
+            "Al pulsar el botón, la red de la fase 3 lee las 12 derivaciones y estima la edad **en vivo**.")
+        i = st.selectbox("ECG de ejemplo", range(len(etiquetas)), format_func=lambda k: etiquetas[k])
+        senal = ej["tracings"][i]
+
+        if st.button("🫀 Estimar la edad con nuestra red", type="primary"):
+            x = np.ascontiguousarray(senal.T[None], dtype=np.float32)   # (1, 12, 4096)
+            st.session_state["estimacion"] = (i, float(sesion_modelo().run(None, {"ecg": x})[0][0]))
+
+        est = st.session_state.get("estimacion")
+        if est is None or est[0] != i:
+            st.markdown("La edad real y las estimaciones aparecerán aquí.")
+        else:
+            edad_real = float(ej["age"][i])
+            edad_propia = est[1]
+            edad_lima = float(ej["nn_predicted_age"][i])
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Edad real", f"{num(edad_real, 0)} años")
+            c2.metric("Nuestra red", f"{num(edad_propia, 1)} años",
+                      f"{num(edad_propia - edad_real, 1)} vs. real", delta_color="off")
+            c3.metric("Red de Lima", f"{num(edad_lima, 1)} años",
+                      f"{num(edad_lima - edad_real, 1)} vs. real", delta_color="off")
+
+            esperada = pend * edad_real + inter
+            brecha = edad_propia - esperada
+            umbral = r["brecha"]["umbral"]
+            grupo = ("corazón más viejo" if brecha > umbral else
+                     "corazón más joven" if brecha < -umbral else "acorde")
+            res_lima = calcular(r, edad_real, edad_lima)
+            p = PALETA[modo()]
+            st.markdown(
+                f"<div style='border-left:6px solid {p[grupo]};padding:.4rem .9rem;margin:.6rem 0'>"
+                f"<b>Brecha corregida con nuestra red:</b> {num(brecha, 1)} años → <b>{grupo}</b><br>"
+                f"<span style='opacity:.75'>Con la red de Lima: {num(res_lima['corregida'], 1)} años → "
+                f"{res_lima['grupo']}</span></div>", unsafe_allow_html=True)
+            st.caption(
+                f"Brecha corregida = edad estimada − edad esperada para {num(edad_real, 0)} años según cada "
+                f"red (la nuestra: {num(esperada, 1)}). Umbral ±{num(umbral, 0)} años, como en el análisis "
+                "principal. Es una descripción del trazado, **no un pronóstico** para esta persona.")
+            with st.expander("Verificación técnica"):
+                st.markdown(
+                    f"En Colab, con PyTorch, la misma red dio **{num(float(ej['edad_cnn_colab'][i]), 2)}** "
+                    f"años para este ECG; aquí, con ONNX, **{num(edad_propia, 2)}**. "
+                    "Si coinciden, la conversión del modelo es fiel.")
+
+        st.altair_chart(grafico_ecg(senal), width="content")
+        st.caption(f"exam_id {int(ej['exam_id'][i])} · CODE-15 % (Ribeiro et al., 2021, CC BY 4.0). "
+                   "Se dibuja sin el relleno de ceros que completa los 10 s hasta 4.096 muestras.")
+
+        st.divider()
+        st.markdown(f"""
+**¿Qué tan buena es nuestra red?** En los {num(int(ej['n_prueba']), 0)} ECG de prueba, su error
+absoluto medio fue de **{num(mae_propia)} años**, frente a **{num(mae_original)}** de la red de Lima
+en esos mismos ECG. Las dos son comparables entre los 16 y los 69 años; la nuestra **subestima la
+edad de las personas mayores de 70**, probablemente porque vio pocos ejemplos de esas edades.
+
+**Cómo funciona:** es una red neuronal convolucional 1D (ResNet) que recorre la señal de las 12
+derivaciones (400 Hz, 10 s) buscando patrones, y al final los resume en un solo número: la edad.
+Detalles en `notebooks/03_cnn_edad.ipynb`.
+""")
 
 # ---------------------------------------------------------------- 2. resultados
 with tab_res:
