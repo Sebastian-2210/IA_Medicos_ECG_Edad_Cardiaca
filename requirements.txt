@@ -5,7 +5,8 @@ seaborn>=0.13
 lifelines>=0.27
 requests>=2.31
 jupyter>=1.0
+streamlit>=1.46   # dashboard (fase 4)
 # Fase 3 (CNN propia) — instalar cuando lleguemos ahí:
 # h5py>=3.9
 # torch>=2.2
-# streamlit>=1.30
+

@@ -32,8 +32,12 @@ IA_Medicos_ECG_Edad_Cardiaca/
 ├── src/
 │   ├── datos.py            ← carga, validación, limpieza y brecha de edad
 │   └── supervivencia.py    ← Kaplan-Meier, Cox, prueba de Schoenfeld, forest plot
+├── app/
+│   ├── dashboard.py        ← dashboard en Streamlit (fase 4)
+│   └── resultados.json     ← resultados agregados que lee el dashboard (sin datos de pacientes)
 ├── scripts/
-│   └── descargar_datos.py  ← descarga exams.csv desde Zenodo
+│   ├── descargar_datos.py  ← descarga exams.csv desde Zenodo
+│   └── exportar_dashboard.py ← genera app/resultados.json
 ├── reports/figures/        ← gráficas para la presentación
 └── docs/
     ├── plan_trabajo.md     ← fases, roles y entregables
@@ -56,3 +60,19 @@ jupyter notebook notebooks\01_fase1_exploracion.ipynb
 ```
 
 Si la descarga falla, baja `exams.csv` a mano desde Zenodo y guárdalo en `data/raw/`.
+
+## Dashboard
+
+```powershell
+.venv\Scripts\activate
+streamlit run app\dashboard.py               # se abre en http://localhost:8501
+```
+
+El dashboard **no necesita los datos**: lee `app/resultados.json`, que ya está en el repositorio.
+Si cambian los análisis, se regenera con (requiere haber ejecutado los notebooks 01 y 02):
+
+```powershell
+python scripts\exportar_dashboard.py
+```
+
+Es una herramienta **educativa, no clínica**: muestra asociaciones observadas en una cohorte brasileña.

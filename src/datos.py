@@ -132,6 +132,16 @@ def base_por_paciente(df: pd.DataFrame) -> pd.DataFrame:
     return base.reset_index(drop=True)
 
 
+def recta_correccion(base: pd.DataFrame) -> tuple[float, float]:
+    """Recta edad_ECG = pendiente * edad + intercepto (mínimos cuadrados).
+
+    La brecha corregida de una persona es su edad ECG menos lo que esta recta predice para su edad.
+    El dashboard usa estos dos números para calcular la brecha de un paciente nuevo.
+    """
+    pendiente, intercepto = np.polyfit(base["age"], base["nn_predicted_age"], 1)
+    return float(pendiente), float(intercepto)
+
+
 def agregar_brecha(base: pd.DataFrame, umbral: float = 8.0) -> pd.DataFrame:
     """Brecha = edad ECG - edad real, versión corregida por edad y grupo.
 
@@ -146,7 +156,7 @@ def agregar_brecha(base: pd.DataFrame, umbral: float = 8.0) -> pd.DataFrame:
     """
     out = base.copy()
     out["brecha_cruda"] = out["nn_predicted_age"] - out["age"]
-    pendiente, intercepto = np.polyfit(out["age"], out["nn_predicted_age"], 1)
+    pendiente, intercepto = recta_correccion(out)
     out["brecha_corregida"] = out["nn_predicted_age"] - (pendiente * out["age"] + intercepto)
     etiquetas = ["corazón más joven", "acorde", "corazón más viejo"]
     out["grupo"] = pd.cut(

@@ -23,7 +23,9 @@ TIEMPO = "timey_analisis"
 EVENTO = "death"
 ORDEN_GRUPOS = ["corazón más joven", "acorde", "corazón más viejo"]
 REFERENCIA = "acorde"
-COLORES = {"corazón más joven": "#4c9f70", "acorde": "#9e9e9e", "corazón más viejo": "#c0504d"}
+# Escala divergente azul (más joven) / gris neutro (acorde) / rojo (más viejo).
+# Validada para daltonismo con el validador de paleta (dic-2026); evita el par rojo-verde.
+COLORES = {"corazón más joven": "#2a78d6", "acorde": "#8a8984", "corazón más viejo": "#d64545"}
 
 # Decisión D2: dos niveles de ajuste.
 AJUSTE_A = ["age", "is_male"]                 # comparable con Lima et al. (2021)
@@ -191,7 +193,8 @@ def grafico_bosque(tabla: pd.DataFrame, titulo: str = "", ax=None):
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 0.45 * len(t) + 1.2))
     etiquetas = t["modelo"] + " · " + t["variable"]
-    colores = ["#c0504d" if "viejo" in v else "#4c9f70" if "joven" in v else "#4a6fa5"
+    colores = [COLORES["corazón más viejo"] if "viejo" in v
+               else COLORES["corazón más joven"] if "joven" in v else "#4a4a46"
                for v in t["variable"]]
     for i, (fila, color) in enumerate(zip(t.itertuples(), colores)):
         ax.errorbar(fila.HR, i, xerr=[[fila.HR - fila.IC95_inf], [fila.IC95_sup - fila.HR]],
