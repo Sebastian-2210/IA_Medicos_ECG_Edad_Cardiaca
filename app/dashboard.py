@@ -148,7 +148,8 @@ with tab_calc:
         edad_ecg = st.number_input(
             "Edad estimada por la IA a partir del ECG (años)", min_value=16.0, max_value=110.0,
             value=66.0, step=0.5,
-            help="Es la salida de la red neuronal de Lima et al. (2021) para el trazado del paciente.")
+            help="Es la salida de la red neuronal de Lima et al. (2021) para el trazado del paciente. "
+                 "El mínimo es 16: una edad ECG menor se trató como error de la red y se excluyó del estudio.")
         sexo = st.radio("Sexo", ["Mujer", "Hombre"], horizontal=True)
         anomalias = st.multiselect(
             "Anomalías en el ECG", options=list(ANOMALIAS), format_func=lambda k: f"{k} · {ANOMALIAS[k]}")
@@ -191,7 +192,9 @@ with tab_calc:
         st.markdown("**Riesgo relativo frente a una persona de la misma edad y sexo, "
                     "con las mismas anomalías y un corazón \"acorde\":**")
         st.markdown(f"- Por grupo (análisis principal): {texto_grupo}")
-        st.markdown(f"- Como variable continua (+14 % por cada 5 años de brecha): HR ≈ **{num(cont)}**")
+        cambio_5 = (r["cox_continuo"]["brecha (por 5 años)"]["HR"] - 1) * 100
+        st.markdown(f"- Como variable continua ({cambio_5:+.0f} % por cada 5 años de brecha): "
+                    f"HR ≈ **{num(cont)}**")
         with st.expander("¿Y si sumamos el sexo y las anomalías?"):
             st.markdown(
                 f"Frente a una **mujer** de {edad} años **sin anomalías** y con corazón acorde, el modelo B "
@@ -204,7 +207,8 @@ with tab_calc:
         bordes = h["bordes"]
         dist = pd.DataFrame({"desde": bordes[:-1], "hasta": bordes[1:], "pacientes": h["conteos"]})
         centro = (dist["desde"] + dist["hasta"]) / 2
-        dist["grupo"] = ["corazón más viejo" if c > 8 else "corazón más joven" if c < -8 else "acorde"
+        umbral = r["brecha"]["umbral"]
+        dist["grupo"] = ["corazón más viejo" if c > umbral else "corazón más joven" if c < -umbral else "acorde"
                          for c in centro]
         # Pequeño margen a cada lado para que las barras no se toquen (separación de 2 px aprox.).
         dist["x0"], dist["x1"] = dist["desde"] + 0.15, dist["hasta"] - 0.15
@@ -223,10 +227,8 @@ with tab_calc:
         st.altair_chart((barras + marca).properties(
             height=230, title="Dónde cae el paciente (línea punteada) en la cohorte"), width="stretch")
 
-        if edad_ecg < 16:
-            st.error("Una edad ECG menor de 16 años se trató como error de la red y se excluyó del estudio.")
         if abs(res["corregida"]) > 40:
-            st.info("Brecha mayor de ±40 años: muy infrecuente (0,19 % de la cohorte). Revise el dato.")
+            st.info("Brecha mayor de ±40 años: muy infrecuente en la cohorte. Revise el dato.")
 
 # ---------------------------------------------------------------- 1b. pruebe el modelo (fase 3)
 with tab_cnn:
